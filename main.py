@@ -13,27 +13,22 @@ exactly the resulting JSON array).
 
 import os
 
-ENTRY = """// JSON cleanup: keep the first record per id, sort by numeric id.
+ENTRY = """// JSON cleanup: first record per id wins, sorted by numeric id.
 const { readFileSync } = require("node:fs");
 
-// The input is always one valid JSON array; read stdin whole.
+// Read the whole JSON array from stdin in one go.
 const records = JSON.parse(readFileSync(0, "utf8"));
 
-// One pass, indexing by id. A record is stored only the first time
-// its id appears, so a later duplicate with different data is
-// dropped. Records are stored whole and untouched, so every field
-// survives exactly as parsed.
+// One pass: index by id, storing a record only the first time its
+// id appears, so later duplicates are dropped and every field of
+// the kept record survives untouched.
 const firstById = new Map();
-for (const record of records) {
+for (const record of records)
   if (!firstById.has(record.id)) firstById.set(record.id, record);
-}
 
-// Ids are unique after deduping, so the comparator never sees a tie.
-// Comparing with < sorts negatives and large safe integers by value,
-// never as strings. An empty input yields an empty array.
-const sorted = [...firstById.values()].sort((a, b) =>
-  a.id < b.id ? -1 : 1,
-);
+// Ids are unique now; subtraction sorts negatives and large safe
+// integers by value (its sign is exact), never as strings.
+const sorted = [...firstById.values()].sort((a, b) => a.id - b.id);
 
 process.stdout.write(JSON.stringify(sorted) + "\\n");"""
 
